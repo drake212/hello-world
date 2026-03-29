@@ -42,12 +42,26 @@ def build_filename(video_id: str, suffix: str) -> Path:
     return Path(f"{video_id}_{safe_suffix}.txt")
 
 
-def fetch_transcript(video_id: str) -> list[dict]:
-    """Récupère le transcript pour un ID vidéo YouTube."""
-    return YouTubeTranscriptApi().fetch(video_id)
+def fetch_transcript(video_id: str) -> tuple[list, list[str]]:
+    """Récupère un transcript, avec fallback de langues puis premier transcript disponible."""
+    transcript_list = YouTubeTranscriptApi().list(video_id)
+
+    available_languages = [transcript.language_code for transcript in transcript_list]
+
+    preferred_languages = ["fr", "fr-FR", "en", "en-US"]
+
+    try:
+        transcript = transcript_list.find_transcript(preferred_languages)
+    except NoTranscriptFound:
+        transcript = next(iter(transcript_list), None)
+
+    if transcript is None:
+        raise NoTranscriptFound(video_id, preferred_languages, transcript_list)
+
+    return transcript.fetch(), available_languages
 
 
-def write_transcript(video_id: str, filename: Path, transcript: list[dict]) -> None:
+def write_transcript(video_id: str, filename: Path, transcript: list) -> None:
     """Écrit le transcript avec timecode dans un fichier .txt."""
     lines = [f"Transcript de la vidéo: {video_id}", ""]
 
@@ -75,7 +89,7 @@ def main() -> None:
     output_file = build_filename(video_id, suffix)
 
     try:
-        transcript = fetch_transcript(video_id)
+        transcript, available_languages = fetch_transcript(video_id)
     except VideoUnavailable:
         print("Erreur : vidéo indisponible.")
         return
@@ -83,14 +97,20 @@ def main() -> None:
         print("Erreur : les transcripts sont désactivés pour cette vidéo.")
         return
     except NoTranscriptFound:
-        print("Erreur : aucun transcript trouvé pour cette vidéo.")
+        print(
+            "Erreur : aucun transcript trouvé pour cette vidéo "
+            "(aucune piste de sous-titres accessible)."
+        )
         return
     except Exception as error:  # pragma: no cover
         print(f"Erreur inattendue : {error}")
         return
 
     write_transcript(video_id, output_file, transcript)
+
     print(f"Transcript enregistré dans : {output_file.resolve()}")
+    if available_languages:
+        print("Langues détectées : " + ", ".join(available_languages))
 
 
 if __name__ == "__main__":

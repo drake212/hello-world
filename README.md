@@ -8,6 +8,11 @@ Petit script Python qui :
 
 Le fichier est nommé par défaut `<video_id>.txt`, avec la possibilité d'ajouter un suffixe personnalisé (`<video_id>_<suffixe>.txt`).
 
+## Gestion des langues
+
+Le script tente d'abord ces langues : `fr`, `fr-FR`, `en`, `en-US`.
+Si aucune n'est disponible, il prend automatiquement **la première piste de transcript disponible**.
+
 ## Installation
 
 ```bash
